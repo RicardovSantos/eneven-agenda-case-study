@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Imagens do README e identificadores
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toda imagem citada no README existe
+        run: |
+          missing=0
+          for p in $(grep -oE 'docs/img/[A-Za-z0-9._-]+' README.md | sort -u); do
+            [ -f "$p" ] || { echo "faltando: $p"; missing=1; }
+          done
+          exit $missing
+      - name: Sem e-mail, telefone nem identificadores de rastreamento
+        run: |
+          if git grep -nIiE 'gmail|outlook|hotmail|fbq|pixel[_ ]?id|[0-9]{13,}' -- . ':!.github' ':!README.md'; then exit 1; fi
+
+  gitleaks:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
